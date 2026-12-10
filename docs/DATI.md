@@ -98,3 +98,9 @@ I libri delle pagine di prova (`confronto/libri-di-prova.txt`) sono tolti dai co
   (corsa `modelli-lettere/`, allargata da 176 a 248 caratteri al passo 34665, con le righe vere al 30%).
 - Lessico e contesto del correttore: `lessico/lessico.txt` (de, en, es, fr, it e nomi) e `lessico/contesto.bin`,
   costruiti con `rtiyc-lessico` e `rtiyc-contesto` dai testi qui sopra e da `lessico/elenchi/`.
+  **Versione leggera dal 10/12/2026:** `lessico.txt` senza la sezione `##bigrammi` (con `contesto.bin` il programma non la usa:
+  30,8 MB invece di 54,5; sha256 e8e9b617…) e `contesto.bin` senza le coppie e le sequenze viste meno di 20 volte
+  (`rtiyc-contesto --riduci … --minimo 20`: 41,6 MB invece di 282; sha256 a2cc14a1…). Misurato: stessi errori di prima
+  (banco 2: 495 parole sbagliate con il completo, 496 con questo; v6: 95 caratteri sbagliati, uno in più). Gli originali stanno in
+  `lessico/completo/` (`lessico-con-bigrammi.txt`, `contesto-completo.bin`): da lì si rifa ogni versione con `--riduci`, senza
+  rifare i 12 minuti di conteggio. Rilanciati il 10/12 (con soglia 20 gli stessi sha256 dei file in uso: la catena è riproducibile). Dal 10/12 `rtiyc-lessico` non scrive più i bigrammi (solo con `--con-bigrammi`) e `rtiyc-contesto` tiene di serie solo le sequenze viste almeno 10 volte (`--minimo N`): rilanciandoli si ottengono già i file leggeri.

@@ -1,5 +1,11 @@
 // SPDX-License-Identifier: MIT
-//! rtiyc-contesto --testi <cartella> --lessico <lessico.txt> --uscita <contesto.bin>
+//! rtiyc-contesto --testi <cartella> --lessico <lessico.txt> [--minimo N] --uscita <contesto.bin>
+//!   Tiene le coppie e le sequenze viste almeno N volte (di serie 10: misurato il 10/12/2026, stessi errori con 282 MB e con 73 MB).
+//! rtiyc-contesto --riduci <contesto.bin> [--minimo N] [--minimo-lungo M] [--uscita <ridotto.bin>]
+//!   Alleggerisce un contesto già fatto: toglie le coppie viste meno di N volte e le sequenze di 3 o più parole
+//!   viste meno di M volte (M = N se manca). Totali e parole singole restano sempre. Senza --uscita stampa solo
+//!   quante voci restano per lunghezza. Un contesto tolto di sequenze rare resta coerente: ogni sequenza contata
+//!   ha almeno le visite delle sue estensioni, quindi il contesto di una voce tenuta c'è ancora.
 //!
 //! Conta le sequenze di parole (fino a 9: le 8 prima e la parola) dei corpora liberi, separate per
 //! lingua (prefisso del nome del file, come rtiyc-lessico). Contano solo le parole del lessico: le
@@ -35,9 +41,9 @@ fn lingua_del_file(p: &std::path::Path) -> String {
     n.split(['-', '.']).next().unwrap_or("").to_lowercase()
 }
 
-/// Le sequenze da tenere: il totale e le parole singole sempre, poi le più frequenti viste almeno 2 volte.
-fn scegli(conti: HashMap<u64, u32>, budget: usize) -> Vec<(u64, u32)> {
-    let (mut tenute, mut altre): (Vec<(u64, u32)>, Vec<(u64, u32)>) = conti.into_iter().filter(|&(k, c)| lunghezza(k) <= 1 || c >= 2).partition(|&(k, _)| lunghezza(k) <= 1);
+/// Le sequenze da tenere: il totale e le parole singole sempre, poi le più frequenti viste almeno `minimo` volte.
+fn scegli(conti: HashMap<u64, u32>, budget: usize, minimo: u32) -> Vec<(u64, u32)> {
+    let (mut tenute, mut altre): (Vec<(u64, u32)>, Vec<(u64, u32)>) = conti.into_iter().filter(|&(k, c)| lunghezza(k) <= 1 || c >= minimo).partition(|&(k, _)| lunghezza(k) <= 1);
     altre.sort_unstable_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
     altre.truncate(budget.saturating_sub(tenute.len()));
     tenute.extend(altre);
@@ -60,11 +66,46 @@ fn pota(conti: &mut HashMap<u64, u32>) {
     eprintln!("  potatura: {} voci (soglia {soglia})", conti.len());
 }
 
+fn riduci(entrata: &str, minimo: u32, minimo_lungo: u32, uscita: Option<String>) {
+    let mut v = rtiyc::contesto::leggi_voci(std::path::Path::new(entrata)).unwrap_or_else(|e| {
+        eprintln!("{e}");
+        std::process::exit(2)
+    });
+    let mut prima = [0usize; 10];
+    let mut dopo = [0usize; 10];
+    v.retain(|&(k, c)| {
+        let l = lunghezza(k);
+        prima[l.min(9)] += 1;
+        let tieni = l <= 1 || c >= if l == 2 { minimo } else { minimo_lungo };
+        if tieni {
+            dopo[l.min(9)] += 1;
+        }
+        tieni
+    });
+    eprintln!("voci per lunghezza 0..9 prima: {prima:?}");
+    eprintln!("voci per lunghezza 0..9 dopo:  {dopo:?}");
+    eprintln!("totale: {} → {} ({} MB)", prima.iter().sum::<usize>(), v.len(), v.len() * 12 / 1_000_000);
+    if let Some(u) = uscita {
+        if let Err(e) = scrivi(std::path::Path::new(&u), &mut v) {
+            eprintln!("{u}: {e}");
+            std::process::exit(1);
+        }
+        eprintln!("→ {u}");
+    }
+}
+
 fn main() {
     let a: Vec<String> = std::env::args().collect();
     let arg = |n: &str| a.iter().position(|x| x == n).and_then(|i| a.get(i + 1)).cloned();
+    if let Some(e) = arg("--riduci") {
+        let n: u32 = arg("--minimo").and_then(|x| x.parse().ok()).unwrap_or(2);
+        let m: u32 = arg("--minimo-lungo").and_then(|x| x.parse().ok()).unwrap_or(n);
+        riduci(&e, n, m, arg("--uscita"));
+        return;
+    }
+    let minimo: u32 = arg("--minimo").and_then(|x| x.parse().ok()).unwrap_or(10);
     let (Some(testi), Some(lessico), Some(uscita)) = (arg("--testi"), arg("--lessico"), arg("--uscita")) else {
-        eprintln!("uso: rtiyc-contesto --testi <cartella> --lessico <lessico.txt> --uscita <contesto.bin>");
+        eprintln!("uso: rtiyc-contesto --testi <cartella> --lessico <lessico.txt> [--minimo N] --uscita <contesto.bin>");
         std::process::exit(2);
     };
     // le parole del lessico (prima colonna, fino a ##bigrammi)
@@ -116,7 +157,7 @@ fn main() {
             eprintln!("{} [{l}]: {} MB, {} voci", p.display(), letti >> 20, conti.len());
         }
         let parole = conti.get(&chiave(hl, &[])).copied().unwrap_or(0);
-        let scelte = scegli(conti, budget(l));
+        let scelte = scegli(conti, budget(l), minimo);
         let mut per = [0usize; 10];
         for (k, _) in &scelte {
             per[lunghezza(*k).min(9)] += 1;
@@ -143,7 +184,7 @@ mod prove {
         m.insert(chiave(1, &[5, 6]), 9);
         m.insert(chiave(1, &[5, 7]), 3);
         m.insert(chiave(1, &[5, 8]), 1); // vista una volta: fuori
-        let v = scegli(m, 3);
+        let v = scegli(m, 3, 2);
         assert_eq!(v.len(), 3);
         assert!(v.iter().any(|x| x.0 == chiave(1, &[5]))); // le parole singole restano sempre
         assert!(v.iter().any(|x| x.0 == chiave(1, &[5, 6]))); // la più frequente

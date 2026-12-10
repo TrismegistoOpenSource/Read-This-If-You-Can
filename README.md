@@ -1,4 +1,4 @@
-# read-this-if-you-can 0.2.0
+# read-this-if-you-can 0.2.1
 
 Motore OCR scritto da zero in **Rust**, senza librerie esterne (nessun crate). Legge pagine stampate
 (scansioni, foto, schermate) in italiano, inglese, francese, spagnolo e tedesco. Gira solo su CPU, usa tutti i

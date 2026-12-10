@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
-//! rtiyc-lessico --testi <cartella> [--elenchi <cartella>] --uscita <lessico.txt>
+//! rtiyc-lessico --testi <cartella> [--elenchi <cartella>] [--con-bigrammi] --uscita <lessico.txt>
+//! I bigrammi (coppie di parole) si scrivono solo con --con-bigrammi: il programma li usa soltanto se manca contesto.bin.
 //!
 //! Conta le parole di tutti i *.txt di --testi (corpora liberi), **separate per lingua**: la
 //! lingua è il prefisso del nome del file («it-europarl.txt» → it). Aggiunge le voci degli
@@ -44,7 +45,7 @@ fn main() {
     let a: Vec<String> = std::env::args().collect();
     let arg = |n: &str| a.iter().position(|x| x == n).and_then(|i| a.get(i + 1)).cloned();
     let (Some(testi), Some(uscita)) = (arg("--testi"), arg("--uscita")) else {
-        eprintln!("uso: rtiyc-lessico --testi <cartella> [--elenchi <cartella>] --uscita <lessico.txt>");
+        eprintln!("uso: rtiyc-lessico --testi <cartella> [--elenchi <cartella>] [--con-bigrammi] --uscita <lessico.txt>");
         std::process::exit(2);
     };
     let mut lingue: Vec<String> = Vec::new();
@@ -59,6 +60,7 @@ fn main() {
         std::process::exit(2);
     }
     let nomi = lingue.len(); // ultima colonna: nomi e luoghi
+    let con_bigrammi = a.iter().any(|x| x == "--con-bigrammi");
     // conteggi per lingua e, a bit, le lingue in cui la parola compare in un corpus pulito
     let mut uni: HashMap<String, ([u32; MAX_LINGUE], u8)> = HashMap::new();
     let mut bi: HashMap<(String, String), u32> = HashMap::new();
@@ -84,7 +86,7 @@ fn main() {
                     e.1 |= bit_pulito;
                 }
             }
-            if letti < BYTE_BIGRAMMI {
+            if con_bigrammi && letti < BYTE_BIGRAMMI {
                 for w in pp.windows(2) {
                     let c = bi.entry((w[0].clone(), w[1].clone())).or_default();
                     *c = c.saturating_add(1);

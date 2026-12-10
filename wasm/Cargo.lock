@@ -4,11 +4,11 @@ version = 4
 
 [[package]]
 name = "rtiyc"
-version = "0.2.0"
+version = "0.2.1"
 
 [[package]]
 name = "rtiyc-wasm"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "rtiyc",
 ]

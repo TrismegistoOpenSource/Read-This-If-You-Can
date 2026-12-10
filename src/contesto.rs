@@ -122,6 +122,17 @@ impl Contesto {
     }
 }
 
+/// Tutti i record di un file di contesto (per ridurlo, vedi `rtiyc-contesto --riduci`).
+pub fn leggi_voci(p: &std::path::Path) -> Result<Vec<(u64, u32)>, String> {
+    let c = Contesto::carica(p)?;
+    Ok((0..c.n)
+        .map(|i| {
+            let o = 16 + i * RECORD;
+            (c.chiave_a(i), u32::from_le_bytes(c.dati[o + 8..o + 12].try_into().unwrap()))
+        })
+        .collect())
+}
+
 /// Scrive il file: record ordinati per chiave.
 pub fn scrivi(p: &std::path::Path, voci: &mut [(u64, u32)]) -> std::io::Result<()> {
     use std::io::Write;
