@@ -1,0 +1,10 @@
+# File compilati di Rust: stanno fuori dal sorgente (CARGO_TARGET_DIR), ma se uno compila qui non finiscono nel commit.
+target/
+# Modelli, lessici e dati: mai nel repository (docs/DATI.md).
+*.bin
+*.adam
+*.pgm
+*.wasm
+__pycache__/
+*.log
+.DS_Store
